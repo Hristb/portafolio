@@ -17,10 +17,14 @@ input#nav-toggle:checked + label #hide-button {
 /* On mobile: activate the full-screen overlay */
 @media (max-width: 1023px) {
   input#nav-toggle:checked ~ #nav-menu {
-    transform: translateX(0) !important;
+    clip-path: circle(150% at calc(100% - 2.25rem) 2.4rem) !important;
     opacity: 1 !important;
     pointer-events: auto !important;
     visibility: visible !important;
+    transition:
+      clip-path 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.2s ease,
+      visibility 0s !important;
   }
 }
 
