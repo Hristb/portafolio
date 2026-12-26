@@ -1,0 +1,171 @@
+---
+import Base from "@/layouts/Base.astro";
+import {
+  PROFILE, SKILLS, SOFT_SKILLS, JOBS, EDUCATION, LANGUAGES, HOBBIES, calcAge, jobPeriod,
+} from "@/data/cv";
+
+const age = calcAge();
+---
+
+<Base title="CV – Hrist Joy Bartra Saavedra" description="Currículum de Hrist Joy Bartra Saavedra, desarrollador de software.">
+  <div class="cv-page">
+    <div class="cv-toolbar">
+      <a href="/" class="cv-tb-link">← Volver</a>
+    </div>
+
+    <article class="cv-sheet">
+      <h1 class="cv-name">{PROFILE.name.toUpperCase()}</h1>
+      <p class="cv-summary">{PROFILE.summary}</p>
+
+      <h2 class="cv-h">DATOS PERSONALES</h2>
+      <table class="cv-t cv-kv">
+        <tbody>
+          <tr><th>EDAD</th><td><span data-cv-age>{age}</span> años</td></tr>
+          <tr><th>LUGAR DE NACIMIENTO</th><td>{PROFILE.birthplace}</td></tr>
+          <tr><th>RESIDENCIA</th><td>{PROFILE.city}</td></tr>
+          <tr><th>CELULAR</th><td>{PROFILE.phone}</td></tr>
+          <tr><th>EMAIL</th><td>{PROFILE.email}</td></tr>
+        </tbody>
+      </table>
+
+      <h2 class="cv-h">EXPERIENCIA LABORAL</h2>
+      {JOBS.map((j) => (
+        <section class="cv-job">
+          <div class="cv-job-head"><strong>{j.company}</strong><span>{j.place}</span></div>
+          <div class="cv-job-head cv-role"><strong>{j.role}</strong><span>{jobPeriod(j)}</span></div>
+          <p>{j.about}</p>
+          <p>{j.lead}</p>
+          {j.projects.map((p) => (
+            <div class="cv-proj">
+              <p class="cv-proj-t"><strong>Proyecto: {p.name}</strong> ({p.period})</p>
+              {p.intro && <p>{p.intro}</p>}
+              {p.tasks && (
+                <>
+                  {p.tasks.length > 1 && <p class="cv-tasks-t">Principales tareas ejecutadas en el proyecto:</p>}
+                  <ul>{p.tasks.map((t) => <li>{t}</li>)}</ul>
+                </>
+              )}
+              {p.tech && <p class="cv-tech"><strong>Tecnologías:</strong> {p.tech}</p>}
+            </div>
+          ))}
+        </section>
+      ))}
+
+      <h2 class="cv-h">HABILIDADES</h2>
+      <table class="cv-t cv-skills">
+        <tbody>
+          {SKILLS.map((g) => (
+            <tr>
+              <th>{g.title}</th>
+              <td>{g.items.map((i) => <span class="cv-chip">{i}</span>)}</td>
+            </tr>
+          ))}
+          <tr>
+            <th>Habilidades blandas</th>
+            <td>{SOFT_SKILLS.join(" · ")}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 class="cv-h">EDUCACIÓN</h2>
+      <table class="cv-t cv-kv">
+        <tbody>
+          <tr><th>{EDUCATION.year}</th><td><strong>{EDUCATION.degree}</strong><br />{EDUCATION.school}</td></tr>
+        </tbody>
+      </table>
+
+      <div class="cv-two">
+        <div>
+          <h2 class="cv-h">IDIOMAS</h2>
+          <ul class="cv-plain">{LANGUAGES.map((l) => <li>{l}</li>)}</ul>
+        </div>
+        <div>
+          <h2 class="cv-h">PASATIEMPOS</h2>
+          <ul class="cv-plain">{HOBBIES.map((l) => <li>{l}</li>)}</ul>
+        </div>
+      </div>
+    </article>
+    <div class="cv-dock"><button type="button" class="cv-tb-btn" data-cv-print>Descargar PDF</button></div>
+  </div>
+
+  <script>
+    import { BIRTH } from "@/data/cv";
+    document.addEventListener("astro:page-load", () => {
+      const el = document.querySelector<HTMLElement>("[data-cv-age]");
+      if (el) {
+        const now = new Date();
+        let a = now.getFullYear() - BIRTH.year;
+        if (now.getMonth() + 1 < BIRTH.month || (now.getMonth() + 1 === BIRTH.month && now.getDate() < BIRTH.day)) a--;
+        el.textContent = String(a);
+      }
+      const btn = document.querySelector<HTMLButtonElement>("[data-cv-print]");
+      if (btn && !btn.dataset.bound) {
+        btn.dataset.bound = "1";
+        btn.addEventListener("click", () => window.print());
+      }
+    });
+  </script>
+</Base>
+
+<style is:global>
+  .cv-page { background: #eef0f3; padding: 1.5rem 1rem 3rem; }
+  .dark .cv-page { background: #14161a; }
+  .cv-toolbar { max-width: 210mm; margin: 0 auto 1rem; display: flex; justify-content: space-between; align-items: center; }
+  .cv-tb-link { color: var(--ink, #333); text-decoration: none; font-size: .9rem; }
+  .cv-tb-btn { background: #7030a0; color: #fff; border: 0; border-radius: 999px; padding: .55rem 1.3rem; font-weight: 600; cursor: pointer; }
+  .cv-tb-btn:hover { background: #5b2583; }
+
+  .cv-sheet {
+    background: #fff; color: #000; max-width: 210mm; margin: 0 auto; padding: 14mm 16mm;
+    box-shadow: 0 6px 30px rgba(0,0,0,.15);
+    font-family: Calibri, "IBM Plex Sans", Carlito, Arial, sans-serif; font-size: 10.5pt; line-height: 1.4;
+  }
+  .cv-sheet p { margin: 0 0 .45em; color: #000; }
+  .cv-name, .cv-h { font-family: inherit; }
+  .cv-name { color: #7030a0; font-size: 18pt; font-weight: 700; text-align: center; margin: 0 0 .5em; letter-spacing: .02em; }
+  .cv-summary { text-align: justify; }
+  .cv-h { color: #7030a0; font-size: 11pt; font-weight: 700; text-align: center; margin: 1.1em 0 .4em; letter-spacing: .04em; }
+
+  .cv-t { width: 100%; border-collapse: collapse; margin-bottom: .6em; }
+  .cv-t th, .cv-t td { border: 1px solid #000; padding: 4px 8px; vertical-align: top; text-align: left; color: #000; }
+  .cv-t th { font-weight: 700; width: 32%; background: #fff; }
+  .cv-skills th { text-align: center; width: 22%; vertical-align: middle; border-color: #bfbfbf; }
+  .cv-skills td { border-color: #bfbfbf; }
+  .cv-chip { display: inline-block; margin: 2px 10px 2px 0; }
+  .cv-chip::before { content: "• "; color: #7030a0; }
+
+  .cv-job { margin-bottom: 1em; }
+  .cv-job-head { display: flex; justify-content: space-between; gap: 1rem; }
+  .cv-job-head strong { color: #000; }
+  .cv-role { margin-bottom: .4em; }
+  .cv-proj { margin: .6em 0; break-inside: avoid; }
+  .cv-proj-t { margin-bottom: .2em; }
+  .cv-sheet ul { margin: 0 0 .4em 1.2em; padding: 0; list-style: disc; }
+  .cv-sheet li { margin-bottom: .2em; color: #000; }
+  .cv-tasks-t { font-style: italic; }
+  .cv-tech { color: #000; }
+
+  .cv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .cv-two { text-align: center; }
+  .cv-sheet ul.cv-plain { list-style: none; margin: 0; }
+  .cv-dock { position: sticky; bottom: 1rem; display: flex; justify-content: center; margin-top: 1rem; pointer-events: none; z-index: 20; }
+  .cv-dock .cv-tb-btn { pointer-events: auto; box-shadow: 0 8px 24px rgba(112,48,160,.45); padding: .75rem 1.8rem; }
+
+  @media (max-width: 700px) {
+    .cv-sheet { padding: 1.2rem 1rem; font-size: 10pt; }
+    .cv-two { grid-template-columns: 1fr; }
+    .cv-job-head { flex-direction: column; gap: 0; }
+  }
+
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    header.header, footer, .cv-toolbar, .cv-dock { display: none !important; }
+    body, .cv-page { background: #fff !important; padding: 0 !important; }
+    .cv-sheet { box-shadow: none; max-width: none; padding: 0; margin: 0; font-size: 10pt; }
+    .cv-job-head { flex-direction: row; }
+    .cv-two { grid-template-columns: 1fr 1fr; }
+    .cv-h, .cv-job-head { break-after: avoid; }
+    .cv-t { break-inside: avoid; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
