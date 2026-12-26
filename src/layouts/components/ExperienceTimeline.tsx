@@ -1,7 +1,7 @@
 "use client";
 import React, { useState } from "react";
 
-const EXPERIENCE = [
+export const EXPERIENCE = [
   {
     company: "Indra · MiBanco",
     role: "Senior Backend Engineer",
@@ -64,8 +64,19 @@ const EXPERIENCE = [
   },
 ];
 
-export default function ExperienceTimeline() {
-  const [expanded, setExpanded] = useState<number | null>(0);
+interface Props {
+  /** Opcional: estado controlado desde fuera (índice abierto o null). */
+  expanded?: number | null;
+  onChange?: (index: number | null) => void;
+}
+
+export default function ExperienceTimeline({ expanded: controlled, onChange }: Props = {}) {
+  const [internal, setInternal] = useState<number | null>(0);
+  const expanded = controlled !== undefined ? controlled : internal;
+  const setExpanded = (v: number | null) => {
+    setInternal(v);
+    onChange?.(v);
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>

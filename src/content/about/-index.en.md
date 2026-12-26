@@ -6,7 +6,7 @@ image: "/images/hrist-perfil.jpg"
 draft: false
 ---
 
-I've been building software for over 6 years, specialized in **Java 17**, **Quarkus**, **Spring Boot** and microservices architectures for the **FinTech and Neobanking** sector.
+I'm a backend developer, specialized in **Java 17**, **Quarkus**, **Spring Boot** and microservices architectures for the **FinTech and Neobanking** sector.
 
 I'm currently part of the **MiBanco Digital Models** team at **Indra**, which builds a **Neobank (WhatsApp Bank)**. My contribution is on the **backend**: designing and building services that connect the digital channel to the **banking core**, following **BIAN** standard guidelines — wallet interoperability (Yape/Mibanco), interbank transfers, card-to-card payments and automation flows with **Azure Data Factory**.
 

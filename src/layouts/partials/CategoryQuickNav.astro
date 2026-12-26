@@ -4,16 +4,22 @@ import { humanize } from "@/lib/utils/textConverter";
 const { categories, allCategories } = Astro.props;
 ---
 
-<!-- Mobile-only quick access to categories — visible immediately, no
-     need to scroll past the article list to reach it. Desktop keeps
-     the sticky sidebar as the primary way to browse by category. -->
-<div class="container lg:hidden">
+<!-- Category chips: visible right under the page title on every screen size.
+     Mobile = horizontal swipe row; desktop = wraps into rows. -->
+<div class="container">
   <div class="category-scroll">
+    <a class="category-chip is-active" href="/blog" data-category-filter="all">
+      Todos
+    </a>
     {
       categories.map((category: any) => {
         const count = allCategories.filter((c: any) => c === category).length;
         return (
-          <a class="category-chip" href={`/categories/${category}`}>
+          <a
+            class="category-chip"
+            href={`/categories/${category}`}
+            data-category-filter={category}
+          >
             {humanize(category)} <span class="category-chip-count">{count}</span>
           </a>
         );
@@ -36,6 +42,14 @@ const { categories, allCategories } = Astro.props;
     display: none;
   }
 
+  /* Desktop: las categorías se acomodan en filas, sin scroll horizontal */
+  @media (min-width: 1024px) {
+    .category-scroll {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+  }
+
   .category-chip {
     flex-shrink: 0;
     display: inline-flex;
@@ -50,6 +64,12 @@ const { categories, allCategories } = Astro.props;
     white-space: nowrap;
   }
 
+  .category-chip.is-active {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
   .category-chip:hover {
     border-color: var(--accent);
     color: var(--accent);
@@ -60,3 +80,43 @@ const { categories, allCategories } = Astro.props;
     font-size: 0.75rem;
   }
 </style>
+
+<script>
+  // Si la página tiene cards (lista de artículos), filtra ahí mismo en vez
+  // de navegar. En cualquier otra página los chips siguen siendo enlaces.
+  function initCategoryFilter() {
+    const chips = document.querySelectorAll<HTMLAnchorElement>("[data-category-filter]");
+    const cards = document.querySelectorAll<HTMLElement>("[data-post-categories]");
+    if (!cards.length || !chips.length) return;
+
+    const apply = (filter: string) => {
+      chips.forEach((c) =>
+        c.classList.toggle("is-active", c.dataset.categoryFilter === filter)
+      );
+      cards.forEach((card) => {
+        const cats = (card.dataset.postCategories ?? "").split(" ");
+        const show = filter === "all" || cats.includes(filter);
+        card.style.display = show ? "" : "none";
+      });
+    };
+
+    chips.forEach((chip) => {
+      if (chip.dataset.bound) return;
+      chip.dataset.bound = "1";
+      chip.addEventListener("click", (e) => {
+        e.preventDefault();
+        const filter = chip.dataset.categoryFilter ?? "all";
+        apply(filter);
+        history.replaceState(null, "", filter === "all" ? location.pathname : `#${filter}`);
+      });
+    });
+
+    const initial = decodeURIComponent(location.hash.slice(1));
+    if (initial && [...chips].some((c) => c.dataset.categoryFilter === initial)) {
+      apply(initial);
+    }
+  }
+
+  document.addEventListener("astro:page-load", initCategoryFilter);
+  initCategoryFilter();
+</script>

@@ -64,7 +64,7 @@ const PROJECTS = [
                 data-gtm-id="project_demo"
                 data-gtm-location={p.name}
               >
-                Ver demo <span aria-hidden="true">→</span>
+                Ver demo
               </a>
             )}
             <a
@@ -75,7 +75,7 @@ const PROJECTS = [
               data-gtm-id="project_repo"
               data-gtm-location={p.name}
             >
-              Código <span aria-hidden="true">→</span>
+              Código
             </a>
           </div>
         </div>
@@ -179,18 +179,29 @@ const PROJECTS = [
 
   .project-card-links {
     display: flex;
-    gap: 16px;
-    margin-top: 10px;
+    gap: 10px;
+    margin-top: 12px;
   }
 
+  /* Botones outline que se reparten el ancho de la card, texto centrado */
   .project-card-link {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 12px;
     font-size: 13px;
     font-weight: 500;
-    color: var(--accent);
+    color: var(--ink-dark);
     text-decoration: none;
+    border: 1px solid var(--edge);
+    border-radius: 999px;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   }
 
   .project-card-link:hover {
-    text-decoration: underline;
+    background: var(--ink-dark);
+    border-color: var(--ink-dark);
+    color: var(--surface);
   }
 </style>
