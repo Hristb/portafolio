@@ -100,7 +100,7 @@ export const NODES: JNode[] = [
   {
     id: "indra", num: 14, x: 432, y: 293, type: "job",
     live: true,
-    label: "Indra · MiBanco", icon: "🚀", period: "ago 2023 – Presente",
+    label: "Indra Perú", icon: "🚀", period: "ago 2023 – Presente",
     desc: "Senior Backend Engineer en Nuevos Modelos Digitales MiBanco. Neobanco (Banco por WhatsApp), BIAN, Quarkus, Angular, Azure, ELK, SDD con GitHub Copilot. Fullstack en el ecosistema MiBancoLab: Academia de Progreso, YEVO, Puntos y Referidos.",
     tags: ["Senior", "Java 17", "Quarkus", "BIAN", "Angular", "AI SDD", "ELK"],
   },

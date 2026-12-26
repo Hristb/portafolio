@@ -34,14 +34,35 @@ const ICONS: Record<string, string> = {
 ---
 
 <div class="hero-intro">
-  <ImageMod
-    src="/images/hrist-perfil.jpg"
-    alt="Hrist Bartra"
-    width={400}
-    height={400}
-    format="webp"
-    class="hero-photo"
-  />
+  <!-- Foto con giro: al pasar el mouse (escritorio) o al tocar (móvil) muestra la foto de terno -->
+  <button type="button" class="hero-flip" data-hero-flip aria-pressed="false" aria-label="Ver otra foto">
+    <span class="hero-flip-inner">
+      <span class="hero-flip-face">
+        <ImageMod
+          src="/images/hrist-perfil.jpg"
+          alt="Hrist Bartra"
+          width={400}
+          height={400}
+          format="webp"
+          class="hero-photo"
+        />
+      </span>
+      <span class="hero-flip-face hero-flip-back">
+        <ImageMod
+          src="/images/hrist-perfil-2.png"
+          alt="Hrist Bartra de terno"
+          width={400}
+          height={400}
+          format="webp"
+          class="hero-photo"
+        />
+      </span>
+    </span>
+    <!-- Pista visual solo en táctil: indica que la foto se puede girar -->
+    <span class="hero-flip-hint" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12A9 9 0 0 1 18.5 5.8L21 8"/><path d="M21 3v5h-5"/></svg>
+    </span>
+  </button>
 
   <h1 class="font-secondary hero-name">Hrist Bartra</h1>
 
@@ -84,6 +105,98 @@ const ICONS: Record<string, string> = {
     max-width: 640px;
     margin: 0 auto;
     text-align: center;
+  }
+
+  /* ── Foto con giro 3D ── */
+  .hero-flip {
+    position: relative;
+    display: block;
+    width: 200px;
+    height: 200px;
+    margin: 0 auto 22px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    border-radius: 50%;
+    cursor: pointer;
+    perspective: 900px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .hero-flip-inner {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(0.4, 0.2, 0.2, 1);
+  }
+
+  .hero-flip-face {
+    position: absolute;
+    inset: 0;
+    display: block;
+    border-radius: 50%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+  }
+
+  .hero-flip-back {
+    transform: rotateY(180deg);
+  }
+
+  .hero-flip :global(.hero-photo) {
+    margin: 0;
+  }
+
+  /* Escritorio: hover y foco de teclado */
+  @media (hover: hover) and (pointer: fine) {
+    .hero-flip:hover .hero-flip-inner {
+      transform: rotateY(180deg);
+    }
+  }
+  .hero-flip:focus-visible .hero-flip-inner,
+  .hero-flip.is-flipped .hero-flip-inner {
+    transform: rotateY(180deg);
+  }
+  .hero-flip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  /* Táctil: botoncito que indica que se puede girar */
+  .hero-flip-hint {
+    position: absolute;
+    right: 4px;
+    bottom: 6px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    color: var(--ink-dark);
+    box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.35);
+    transition: transform 0.7s cubic-bezier(0.4, 0.2, 0.2, 1);
+  }
+  @media (hover: none) {
+    .hero-flip-hint {
+      display: inline-flex;
+    }
+  }
+  .hero-flip.is-flipped .hero-flip-hint {
+    transform: rotate(180deg);
+  }
+
+  /* Sin animaciones: el cambio de foto es inmediato */
+  @media (prefers-reduced-motion: reduce) {
+    .hero-flip-inner,
+    .hero-flip-hint {
+      transition: none;
+    }
   }
 
   /* :global — ImageMod renders the <img>/<Image> in its own file, so
@@ -157,3 +270,21 @@ const ICONS: Record<string, string> = {
     }
   }
 </style>
+
+<script>
+  // Táctil (sin hover): tocar la foto la gira; tocar de nuevo vuelve a la original
+  function initHeroFlip() {
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    document.querySelectorAll<HTMLButtonElement>("[data-hero-flip]").forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => {
+        const on = btn.classList.toggle("is-flipped");
+        btn.setAttribute("aria-pressed", String(on));
+      });
+    });
+  }
+
+  document.addEventListener("astro:page-load", initHeroFlip);
+  initHeroFlip();
+</script>

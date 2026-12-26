@@ -1,6 +1,7 @@
 "use client";
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ExperienceTimeline, { EXPERIENCE } from "./ExperienceTimeline";
+import ProjectChips, { PROJECT_DETAILS } from "./ProjectChips";
 
 // Categoría de cada herramienta, para mostrarlas ordenadas.
 const CATEGORY_ORDER = [
@@ -53,11 +54,11 @@ function groupTech(techs: string[]) {
 // Ejes del radar. El valor de cada eje (0–5) mide la COMPLEJIDAD de los
 // proyectos en los que se usó, no la cantidad de herramientas.
 const AXES = [
-  { key: "backend", label: "Backend", full: "Backend" },
-  { key: "cloud", label: "Cloud & DevOps", full: "Cloud y DevOps" },
-  { key: "datos", label: "Datos", full: "Bases de datos" },
-  { key: "arq", label: "Arquitectura", full: "Arquitectura y buenas prácticas" },
-  { key: "frontend", label: "Frontend", full: "Frontend" },
+  { key: "backend", label: "Backend", short: "Backend", full: "Backend" },
+  { key: "cloud", label: "Cloud & DevOps", short: "Cloud", full: "Cloud y DevOps" },
+  { key: "datos", label: "Datos", short: "Datos", full: "Bases de datos" },
+  { key: "arq", label: "Arquitectura", short: "Arquitectura", full: "Arquitectura y buenas prácticas" },
+  { key: "frontend", label: "Frontend", short: "Frontend", full: "Frontend" },
 ] as const;
 
 type AxisKey = (typeof AXES)[number]["key"];
@@ -98,7 +99,7 @@ const LEVELS: Record<number, string> = {
 // Puntaje por empresa (0–5). Son estimaciones iniciales basadas en los
 // proyectos de cada empresa — ajústalas con tu propio criterio.
 const SCORES: Record<string, Record<AxisKey, number>> = {
-  "Indra · MiBanco": { backend: 5, cloud: 4, datos: 3, arq: 4, frontend: 3 },
+  "Indra Perú": { backend: 5, cloud: 4, datos: 3, arq: 4, frontend: 3 },
   Canvia: { backend: 3, cloud: 1, datos: 3, arq: 2, frontend: 1 },
   "GLOBAL HITSS": { backend: 3, cloud: 1, datos: 3, arq: 2, frontend: 1 },
   "REVSA – Credivargas": { backend: 2, cloud: 1, datos: 2, arq: 2, frontend: 3 },
@@ -170,15 +171,34 @@ interface RadarProps {
   ghost: number[] | null;
   active: number;
   onSelect: (i: number) => void;
+  /** Ejes que tocó el proyecto elegido (los demás se atenúan). null = todos */
+  focus: AxisKey[] | null;
 }
 
-function Radar({ values, ghost, active, onSelect }: RadarProps) {
+function Radar({ values, ghost, active, onSelect, focus }: RadarProps) {
   const animated = useTween(values);
   const [hover, setHover] = useState<number | null>(null);
+  const [compact, setCompact] = useState(false);
+  const svgRef = useRef<SVGSVGElement>(null);
   const gid = useId().replace(/:/g, "");
+
+  // En espacios angostos (móvil) las etiquetas se agrandan y se acortan para que se lean
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const measure = () => setCompact(el.getBoundingClientRect().width < 340);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const fs = compact ? 16 : 12.5;
+  const pillH = compact ? 28 : 22;
 
   return (
     <svg
+      ref={svgRef}
       viewBox="0 0 440 272"
       role="group"
       aria-label="Gráfico de radar de skills por complejidad de proyectos"
@@ -211,13 +231,14 @@ function Radar({ values, ghost, active, onSelect }: RadarProps) {
 
       {/* Sector del eje activo / en hover */}
       {AXES.map((a, i) => {
-        const on = i === active || i === hover;
+        const inFocus = !!focus && focus.includes(a.key);
+        const on = i === active || i === hover || inFocus;
         return (
           <polygon
             key={a.key}
             points={wedge(i)}
             fill="var(--accent)"
-            opacity={on ? (i === active ? 0.14 : 0.07) : 0}
+            opacity={on ? (i === active ? 0.16 : inFocus ? 0.1 : 0.07) : 0}
             style={{ transition: "opacity 0.25s" }}
           />
         );
@@ -267,8 +288,9 @@ function Radar({ values, ghost, active, onSelect }: RadarProps) {
       {animated.map((v, i) => {
         const p = pt(i, v);
         const isActive = i === active;
+        const dim = !!focus && !focus.includes(AXES[i].key);
         return (
-          <g key={AXES[i].key}>
+          <g key={AXES[i].key} opacity={dim ? 0.35 : 1} style={{ transition: "opacity 0.25s" }}>
             {isActive && <circle className="tray-halo" cx={p.x} cy={p.y} r={7} fill="var(--accent)" />}
             <circle
               cx={p.x}
@@ -293,8 +315,10 @@ function Radar({ values, ghost, active, onSelect }: RadarProps) {
         const anchor = c > 0.3 ? "start" : c < -0.3 ? "end" : "middle";
         const dy = sn > 0.5 ? 12 : sn < -0.5 ? -4 : 4;
         const isActive = i === active;
-        const w = a.label.length * 6.8 + 20;
-        const rx = anchor === "start" ? lx - 10 : anchor === "end" ? lx + 10 - w : lx - w / 2;
+        const dimLabel = !!focus && !focus.includes(a.key);
+        const text = compact ? a.short : a.label;
+        const w = text.length * fs * 0.55 + 22;
+        const rx = anchor === "start" ? lx - 11 : anchor === "end" ? lx + 11 - w : lx - w / 2;
         return (
           <g
             key={a.key}
@@ -313,7 +337,7 @@ function Radar({ values, ghost, active, onSelect }: RadarProps) {
                 onSelect(i);
               }
             }}
-            style={{ cursor: "pointer", outline: "none" }}
+            style={{ cursor: "pointer", outline: "none", opacity: dimLabel ? 0.4 : 1, transition: "opacity 0.25s" }}
           >
             <line
               x1={CX}
@@ -326,27 +350,27 @@ function Radar({ values, ghost, active, onSelect }: RadarProps) {
             />
             <rect
               x={rx}
-              y={ly + dy - 14}
+              y={ly + dy - pillH * 0.64}
               width={w}
-              height={22}
-              rx={11}
+              height={pillH}
+              rx={pillH / 2}
               fill={isActive ? "var(--accent)" : "var(--surface)"}
               stroke={isActive || hover === i ? "var(--accent)" : "var(--edge)"}
               style={{ transition: "fill 0.2s, stroke 0.2s" }}
             />
             <text
-              x={anchor === "middle" ? lx : anchor === "start" ? rx + 10 : rx + w - 10}
+              x={anchor === "middle" ? lx : anchor === "start" ? rx + 11 : rx + w - 11}
               y={ly + dy}
               textAnchor={anchor}
               style={{
-                fontSize: 12.5,
+                fontSize: fs,
                 fontWeight: isActive ? 700 : 500,
                 fill: isActive ? "var(--surface)" : "var(--ink)",
                 transition: "fill 0.2s",
                 pointerEvents: "none",
               }}
             >
-              {a.label}
+              {text}
             </text>
           </g>
         );
@@ -358,7 +382,26 @@ function Radar({ values, ghost, active, onSelect }: RadarProps) {
 /** Ícono "i" con globo informativo (hover, foco y clic/toque). */
 function InfoTip() {
   const [open, setOpen] = useState(false);
+  const [shift, setShift] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+
+  // Mantiene el globo dentro de la pantalla (útil en móvil)
+  useLayoutEffect(() => {
+    if (!open || !tipRef.current) {
+      setShift(0);
+      return;
+    }
+    const margin = 12;
+    const vw = document.documentElement.clientWidth;
+    const r = tipRef.current.getBoundingClientRect();
+    const base = r.left - shift; // posición sin desplazamiento
+    let dx = 0;
+    if (base + r.width > vw - margin) dx = vw - margin - (base + r.width);
+    if (base + dx < margin) dx = margin - base;
+    setShift(dx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -416,11 +459,12 @@ function InfoTip() {
       </button>
       {open && (
         <div
+          ref={tipRef}
           role="tooltip"
           style={{
             position: "absolute",
             top: "calc(100% + 8px)",
-            left: 0,
+            left: shift,
             zIndex: 20,
             width: "min(290px, 78vw)",
             padding: "12px 14px",
@@ -455,26 +499,44 @@ function InfoTip() {
 }
 
 // ───────────────────────── Sección ─────────────────────────
-export default function TrayectoriaSection() {
-  // null = ninguna abierta → se muestran las skills de todas las compañías
-  const [selected, setSelected] = useState<number | null>(0);
-  const [view, setView] = useState<"radar" | "lista">("radar");
-  const [axis, setAxis] = useState(0);
+interface SkillsBodyProps {
+  /** Índice de empresa, o null = todas */
+  index: number | null;
+  /** Proyecto elegido (resalta las áreas que tocó) */
+  project?: string | null;
+  onClearProject?: () => void;
+  view: "radar" | "lista";
+  setView: (v: "radar" | "lista") => void;
+  axis: number;
+  setAxis: (i: number) => void;
+}
 
+/** Cabecera (Skills + info + Radar/Lista) y vista elegida. Se usa en escritorio y en móvil. */
+function SkillsBody({ index, project, onClearProject, view, setView, axis, setAxis }: SkillsBodyProps) {
   const techs = useMemo(() => {
     const list =
-      selected === null
-        ? EXPERIENCE.flatMap((e) => e.tech)
-        : EXPERIENCE[selected].tech;
+      index === null ? EXPERIENCE.flatMap((e) => e.tech) : EXPERIENCE[index].tech;
     return [...new Set(list)];
-  }, [selected]);
+  }, [index]);
 
   const groups = useMemo(() => groupTech(techs), [techs]);
 
-  const current = selected === null ? null : EXPERIENCE[selected];
+  const current = index === null ? null : EXPERIENCE[index];
   const scores = current ? SCORES[current.company] ?? ALL_SCORES : ALL_SCORES;
   const values = AXES.map((a) => scores[a.key]);
   const ghost = current ? AXES.map((a) => ALL_SCORES[a.key]) : null;
+
+  // Ejes del proyecto elegido (si hay)
+  const focus: AxisKey[] | null =
+    project && PROJECT_DETAILS[project] ? (PROJECT_DETAILS[project].axes as AxisKey[]) : null;
+
+  // Al elegir un proyecto, el eje activo salta al primero que tocó
+  useEffect(() => {
+    if (!focus) return;
+    const first = AXES.findIndex((a) => focus.includes(a.key));
+    if (first >= 0) setAxis(first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project]);
 
   const activeAxis = AXES[axis];
   const axisTools = techs.filter((t) => AXIS_OF[t] === activeAxis.key);
@@ -509,16 +571,398 @@ export default function TrayectoriaSection() {
   };
 
   return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {/* Cabecera: título + selector de vista */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <p style={label10}>Skills</p>
+          {view === "radar" && <InfoTip />}
+        </div>
+        <div style={{ display: "flex", gap: 6 }}>
+          {tab("radar", "Radar")}
+          {tab("lista", "Lista")}
+        </div>
+      </div>
+
+      {view === "radar" ? (
+        <>
+          {focus && project && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                padding: "6px 6px 6px 12px",
+                borderRadius: 999,
+                border: "1px solid var(--accent)",
+                background: "color-mix(in srgb, var(--accent) 10%, var(--surface))",
+              }}
+            >
+              <span style={{ fontSize: 12, color: "var(--ink)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <span style={{ color: "var(--ink-light)" }}>Proyecto: </span>
+                <strong style={{ color: "var(--ink-dark)" }}>{project}</strong>
+              </span>
+              {onClearProject && (
+                <button
+                  type="button"
+                  onClick={onClearProject}
+                  aria-label="Quitar proyecto"
+                  style={{
+                    flexShrink: 0,
+                    width: 22,
+                    height: 22,
+                    borderRadius: "50%",
+                    border: "none",
+                    background: "var(--accent)",
+                    color: "var(--surface)",
+                    fontSize: 14,
+                    lineHeight: 1,
+                    cursor: "pointer",
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="tray-radar">
+            <Radar values={values} ghost={ghost} active={axis} onSelect={setAxis} focus={focus} />
+          </div>
+
+          {/* Detalle del skill elegido: nombre, nivel (puntos) y herramientas */}
+          <div style={{ borderTop: "1px solid var(--edge)", paddingTop: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
+              <p style={{ fontSize: 14, fontWeight: 700, color: "var(--ink-dark)", margin: 0 }}>
+                {activeAxis.full}
+              </p>
+              <span role="img" aria-label={`Nivel ${level} de 5`} style={{ display: "inline-flex", gap: 4 }}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <span
+                    key={n}
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: "50%",
+                      background: n <= level ? "var(--accent)" : "transparent",
+                      border: "1.5px solid " + (n <= level ? "var(--accent)" : "var(--edge)"),
+                      transition: "all 0.25s",
+                    }}
+                  />
+                ))}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              {axisTools.length > 0 ? (
+                axisTools.map((t) => (
+                  <span
+                    key={t}
+                    style={{
+                      fontSize: 11.5,
+                      padding: "2px 9px",
+                      borderRadius: 20,
+                      border: "1px solid var(--accent)",
+                      color: "var(--ink)",
+                    }}
+                  >
+                    {t}
+                  </span>
+                ))
+              ) : (
+                <span style={{ fontSize: 12, color: "var(--ink-light)" }}>
+                  Sin herramientas de este skill en esta empresa.
+                </span>
+              )}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {groups.map((g) => (
+            <div key={g.category}>
+              <p style={{ fontSize: 12, color: "var(--ink-light)", margin: "0 0 5px" }}>
+                {g.category}
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {g.items.map((t) => (
+                  <span
+                    key={t}
+                    style={{
+                      fontSize: 11.5,
+                      padding: "2px 9px",
+                      borderRadius: 20,
+                      border: "1px solid var(--edge)",
+                      color: "var(--ink)",
+                    }}
+                  >
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Vista móvil: chips de empresa + una sola pestaña a la vez (Experiencia o Skills). */
+function TrayectoriaMobile({
+  index,
+  onSelect,
+  project,
+  onProject,
+  view,
+  setView,
+  axis,
+  setAxis,
+}: {
+  index: number;
+  onSelect: (i: number) => void;
+  project: string | null;
+  onProject: (p: string | null) => void;
+  view: "radar" | "lista";
+  setView: (v: "radar" | "lista") => void;
+  axis: number;
+  setAxis: (i: number) => void;
+}) {
+  const [tab, setTab] = useState<"exp" | "skills">("exp");
+  const [showAll, setShowAll] = useState(false);
+  const exp = EXPERIENCE[index];
+
+  const HL_LIMIT = 3;
+  const highlights = showAll ? exp.highlights : exp.highlights.slice(0, HL_LIMIT);
+  const hasMore = exp.highlights.length > HL_LIMIT;
+
+  const label10: React.CSSProperties = {
+    fontSize: 10.5,
+    letterSpacing: "0.1em",
+    textTransform: "uppercase",
+    color: "var(--ink-light)",
+    margin: "0 0 8px",
+  };
+
+  const seg = (id: "exp" | "skills", text: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => setTab(id)}
+      style={{
+        flex: 1,
+        padding: "8px 12px",
+        fontSize: 13.5,
+        fontWeight: tab === id ? 600 : 500,
+        borderRadius: 999,
+        border: "none",
+        background: tab === id ? "var(--surface)" : "transparent",
+        color: tab === id ? "var(--ink-dark)" : "var(--ink-light)",
+        boxShadow: tab === id ? "0 1px 4px rgb(0 0 0 / 0.14)" : "none",
+        cursor: "pointer",
+        transition: "all 0.2s",
+      }}
+    >
+      {text}
+    </button>
+  );
+
+  return (
+    <div
+      style={{
+        border: "1px solid var(--edge)",
+        borderRadius: 14,
+        background: "var(--surface-alt)",
+        padding: "16px 16px 18px",
+      }}
+    >
+      {/* Chips de empresa */}
+      <div
+        role="tablist"
+        aria-label="Empresas"
+        className="tray-chips"
+        style={{
+          display: "flex",
+          gap: 8,
+          overflowX: "auto",
+          margin: "0 -16px",
+          padding: "0 16px 4px",
+          scrollbarWidth: "none",
+        }}
+      >
+        {EXPERIENCE.map((e, i) => {
+          const on = i === index;
+          return (
+            <button
+              key={e.company}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => {
+                onSelect(i);
+                setShowAll(false);
+              }}
+              style={{
+                flexShrink: 0,
+                padding: "7px 14px",
+                fontSize: 13,
+                fontWeight: on ? 600 : 500,
+                borderRadius: 999,
+                whiteSpace: "nowrap",
+                border: "1px solid " + (on ? "var(--accent)" : "var(--edge)"),
+                background: on ? "var(--accent)" : "var(--surface)",
+                color: on ? "var(--surface)" : "var(--ink)",
+                cursor: "pointer",
+                transition: "all 0.2s",
+              }}
+            >
+              {e.company}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Resumen de la empresa */}
+      <div style={{ margin: "16px 0 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <p style={{ fontSize: 17, fontWeight: 700, color: "var(--ink-dark)", margin: 0 }}>
+            {exp.company}
+          </p>
+          {exp.active && (
+            <span
+              style={{
+                fontSize: 9.5,
+                fontWeight: 600,
+                padding: "2px 8px",
+                borderRadius: 10,
+                border: "1px solid var(--accent)",
+                color: "var(--accent)",
+                letterSpacing: "0.06em",
+              }}
+            >
+              actual
+            </span>
+          )}
+        </div>
+        <p style={{ fontSize: 13.5, color: "var(--ink)", margin: "2px 0 0" }}>{exp.role}</p>
+        <p style={{ fontSize: 12, color: "var(--ink-light)", margin: "2px 0 0" }}>
+          {exp.period} · {exp.duration}
+        </p>
+      </div>
+
+      {/* Selector: una sola vista a la vez */}
+      <div
+        role="tablist"
+        aria-label="Vista"
+        style={{
+          display: "flex",
+          gap: 4,
+          padding: 4,
+          borderRadius: 999,
+          background: "var(--edge)",
+          marginBottom: 16,
+        }}
+      >
+        {seg("exp", "Experiencia")}
+        {seg("skills", "Skills")}
+      </div>
+
+      <div key={`${tab}-${index}`} className="tray-fade">
+        {tab === "exp" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div>
+              <p style={label10}>Proyectos</p>
+              <ProjectChips key={exp.company} projects={exp.projects} fontSize={12} value={project && exp.projects.includes(project) ? project : null} onChange={onProject} />
+            </div>
+
+            <div>
+              <p style={label10}>En la empresa</p>
+              <ul style={{ margin: 0, paddingLeft: 16, display: "flex", flexDirection: "column", gap: 6 }}>
+                {highlights.map((h) => (
+                  <li key={h} style={{ fontSize: 13, lineHeight: 1.55, color: "var(--ink-light)" }}>
+                    {h}
+                  </li>
+                ))}
+              </ul>
+              {hasMore && (
+                <button
+                  type="button"
+                  onClick={() => setShowAll((v) => !v)}
+                  style={{
+                    marginTop: 10,
+                    padding: 0,
+                    border: "none",
+                    background: "transparent",
+                    color: "var(--accent)",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {showAll ? "Ver menos" : `Ver más (${exp.highlights.length - HL_LIMIT})`}
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <SkillsBody
+            index={index}
+            project={project}
+            onClearProject={() => onProject(null)}
+            view={view}
+            setView={setView}
+            axis={axis}
+            setAxis={setAxis}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function TrayectoriaSection() {
+  // null = ninguna abierta → se muestran las skills de todas las compañías
+  const [selected, setSelected] = useState<number | null>(0);
+  const [view, setView] = useState<"radar" | "lista">("radar");
+  const [axis, setAxis] = useState(0);
+  const [project, setProject] = useState<string | null>(null);
+
+  // Al cambiar de empresa se limpia el proyecto elegido
+  const changeCompany = (i: number | null) => {
+    setSelected(i);
+    setProject(null);
+  };
+
+  const current = selected === null ? null : EXPERIENCE[selected];
+
+  const label10: React.CSSProperties = {
+    fontSize: 10.5,
+    letterSpacing: "0.1em",
+    textTransform: "uppercase",
+    color: "var(--ink-light)",
+    margin: 0,
+  };
+
+  return (
     <div className="tray-layout">
       <style>{`
         .tray-layout {
           display: grid;
-          gap: 2rem;
-          grid-template-areas: "head" "timeline" "skills";
+          gap: 1.75rem;
+          /* minmax(0,1fr): la columna nunca crece más que la pantalla */
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "head" "mobile";
         }
+        .tray-layout > * { min-width: 0; }
         .tray-head { grid-area: head; }
-        .tray-timeline { grid-area: timeline; }
-        .tray-skills { grid-area: skills; }
+        .tray-mobile { grid-area: mobile; }
+        .tray-timeline { grid-area: timeline; display: none; }
+        .tray-skills { grid-area: skills; display: none; }
+        .tray-chips::-webkit-scrollbar { display: none; }
+        .tray-fade { animation: tray-fade 0.3s ease; }
+        @keyframes tray-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .tray-fade { animation: none; } }
         @media (min-width: 1024px) {
           .tray-layout {
             grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -528,17 +972,15 @@ export default function TrayectoriaSection() {
             row-gap: 1.5rem;
             align-items: start;
           }
+          .tray-mobile { display: none; }
+          .tray-timeline { display: block; }
+          .tray-skills { display: block; }
           .tray-sticky { position: sticky; top: 6rem; }
         }
         .tray-radar g[role="button"]:focus-visible text { text-decoration: underline; }
       `}</style>
 
-      {/* Acordeones de empresas (izquierda en escritorio) */}
-      <div className="feature-card tray-timeline">
-        <ExperienceTimeline expanded={selected} onChange={setSelected} />
-      </div>
-
-      {/* Título (derecha en escritorio) */}
+      {/* Título */}
       <div className="tray-head">
         <h2 className="mb-3 feature-title">Trayectoria</h2>
         <p className="text-lg feature-desc" style={{ margin: 0 }}>
@@ -546,7 +988,31 @@ export default function TrayectoriaSection() {
         </p>
       </div>
 
-      {/* Empresa seleccionada + skills */}
+      {/* Móvil / tablet: una sola tarjeta, una vista a la vez */}
+      <div className="tray-mobile">
+        <TrayectoriaMobile
+          index={selected ?? 0}
+          onSelect={changeCompany}
+          project={project}
+          onProject={setProject}
+          view={view}
+          setView={setView}
+          axis={axis}
+          setAxis={setAxis}
+        />
+      </div>
+
+      {/* Escritorio: acordeones de empresas (izquierda) */}
+      <div className="feature-card tray-timeline">
+        <ExperienceTimeline
+          expanded={selected}
+          onChange={changeCompany}
+          project={project}
+          onProjectChange={setProject}
+        />
+      </div>
+
+      {/* Escritorio: empresa seleccionada + skills en panel fijo */}
       <div className="tray-skills">
         <div
           className="tray-sticky"
@@ -564,112 +1030,16 @@ export default function TrayectoriaSection() {
           <p style={{ fontSize: 12.5, color: "var(--ink-light)", margin: "2px 0 14px" }}>
             {current ? current.role : "Lo máximo alcanzado en cada skill"}
           </p>
-
-          <div
-            style={{
-              borderTop: "1px solid var(--edge)",
-              paddingTop: 14,
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-            }}
-          >
-            {/* Cabecera: título + selector de vista */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <p style={label10}>Skills</p>
-                {view === "radar" && <InfoTip />}
-              </div>
-              <div style={{ display: "flex", gap: 6 }}>
-                {tab("radar", "Radar")}
-                {tab("lista", "Lista")}
-              </div>
-            </div>
-
-            {view === "radar" ? (
-              <>
-                <div className="tray-radar">
-                  <Radar
-                    values={values}
-                    ghost={ghost}
-                    active={axis}
-                    onSelect={setAxis}
-                  />
-                </div>
-
-                {/* Detalle del skill elegido: nombre, nivel (puntos) y herramientas */}
-                <div style={{ borderTop: "1px solid var(--edge)", paddingTop: 12 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
-                    <p style={{ fontSize: 14, fontWeight: 700, color: "var(--ink-dark)", margin: 0 }}>
-                      {activeAxis.full}
-                    </p>
-                    <span role="img" aria-label={`Nivel ${level} de 5`} style={{ display: "inline-flex", gap: 4 }}>
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <span
-                          key={n}
-                          style={{
-                            width: 7,
-                            height: 7,
-                            borderRadius: "50%",
-                            background: n <= level ? "var(--accent)" : "transparent",
-                            border: "1.5px solid " + (n <= level ? "var(--accent)" : "var(--edge)"),
-                            transition: "all 0.25s",
-                          }}
-                        />
-                      ))}
-                    </span>
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                    {axisTools.length > 0 ? (
-                      axisTools.map((t) => (
-                        <span
-                          key={t}
-                          style={{
-                            fontSize: 11.5,
-                            padding: "2px 9px",
-                            borderRadius: 20,
-                            border: "1px solid var(--accent)",
-                            color: "var(--ink)",
-                          }}
-                        >
-                          {t}
-                        </span>
-                      ))
-                    ) : (
-                      <span style={{ fontSize: 12, color: "var(--ink-light)" }}>
-                        Sin herramientas de este skill en esta empresa.
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                {groups.map((g) => (
-                  <div key={g.category}>
-                    <p style={{ fontSize: 12, color: "var(--ink-light)", margin: "0 0 5px" }}>
-                      {g.category}
-                    </p>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                      {g.items.map((t) => (
-                        <span
-                          key={t}
-                          style={{
-                            fontSize: 11.5,
-                            padding: "2px 9px",
-                            borderRadius: 20,
-                            border: "1px solid var(--edge)",
-                            color: "var(--ink)",
-                          }}
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div style={{ borderTop: "1px solid var(--edge)", paddingTop: 14 }}>
+            <SkillsBody
+              index={selected}
+              project={project}
+              onClearProject={() => setProject(null)}
+              view={view}
+              setView={setView}
+              axis={axis}
+              setAxis={setAxis}
+            />
           </div>
         </div>
       </div>

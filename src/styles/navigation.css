@@ -148,53 +148,44 @@
   }
 }
 
-/* ── MOBILE: Full-screen overlay nav ────────────────────────── */
+/* ── MOBILE: menú a pantalla completa (editorial) ───────────── */
 @media (max-width: 1023px) {
 
-  /* The nav-menu is a fixed full-screen panel, hidden offscreen by default */
+  /* Panel: se revela con un círculo que se expande desde el botón */
   #nav-menu {
     position: fixed;
     inset: 0;
     z-index: 9999;
-    display: flex !important;          /* always rendered — CSS drives show/hide */
+    display: flex !important;
     flex-direction: column;
     align-items: stretch;
-    justify-content: stretch;
+    justify-content: flex-start;
     padding: 0;
-    /* Light mode overlay */
-    background: rgba(248, 247, 255, 0.97);
-    backdrop-filter: blur(20px) saturate(1.4);
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
-    /* Hidden state */
-    transform: translateX(100%);
+    text-align: left;
+    counter-reset: nav;
+    overflow-y: auto;
+    background:
+      radial-gradient(90% 45% at 100% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
+      var(--surface);
+    /* Estado oculto */
+    clip-path: circle(0% at calc(100% - 2.25rem) 2.4rem);
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
     transition:
-      transform 0.38s cubic-bezier(0.4, 0, 0.2, 1),
-      opacity 0.3s ease,
-      visibility 0.3s;
+      clip-path 0.55s cubic-bezier(0.7, 0, 0.2, 1),
+      opacity 0.25s ease,
+      visibility 0s linear 0.55s;
   }
 
-  /* Dark mode overlay background */
-  .dark #nav-menu {
-    background: rgba(14, 11, 30, 0.97);
-  }
-
-  /* ── Overlay internal structure ── */
-
-  /* Top bar: logo + close */
+  /* Barra superior: logo + cerrar */
   .nav-overlay-header {
     display: flex !important;
     align-items: center;
     justify-content: space-between;
-    padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid var(--color-border);
+    padding: 1.1rem 1.5rem;
     flex-shrink: 0;
     list-style: none;
-  }
-  .dark .nav-overlay-header {
-    border-color: var(--color-darkmode-border);
   }
 
   .nav-overlay-logo {
@@ -206,113 +197,144 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid var(--edge);
     cursor: pointer;
-    color: var(--color-text-dark);
-    transition: background 0.2s, color 0.2s;
-  }
-  .dark .nav-overlay-close {
-    color: #fff;
+    color: var(--ink-dark);
+    transition: background 0.2s, border-color 0.2s, transform 0.3s;
   }
   .nav-overlay-close:hover {
-    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-    color: var(--color-primary);
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: rotate(90deg);
   }
 
-  /* Nav items area — scrollable, centered */
+  /* Lista: tipografía grande, alineada a la izquierda */
   .nav-item {
     list-style: none;
     display: flex;
   }
 
   .nav-item:not(.nav-overlay-footer):not(.nav-overlay-header) {
-    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
     margin: 0 1.5rem;
-  }
-  .dark .nav-item:not(.nav-overlay-footer):not(.nav-overlay-header) {
-    border-color: color-mix(in srgb, var(--color-darkmode-border) 60%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--edge) 70%, transparent);
   }
   .nav-item:last-of-type:not(.nav-overlay-footer) {
     border-bottom: none;
   }
 
-  /* Nav link — large, icon + label layout */
   .nav-link {
     width: 100%;
-    padding: 1.1rem 0;
-    font-size: clamp(1.1rem, 4vw + 0.2rem, 1.35rem);
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    padding: 0.95rem 0;
+    gap: 0.9rem;
     display: flex;
-    align-items: center;
-    gap: 1rem;
-    color: var(--color-text-dark);
-    opacity: 0.7;
-    transition: opacity 0.2s, color 0.2s, gap 0.2s;
-  }
-  .dark .nav-link {
-    color: var(--color-darkmode-text-dark);
+    align-items: baseline;
+    font-family: var(--font-secondary);
+    font-size: clamp(1.5rem, 7vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--ink-dark);
+    opacity: 0.5;
+    transition: opacity 0.25s ease, color 0.25s ease, transform 0.25s ease;
   }
   .nav-link:hover,
+  .nav-link:active {
+    opacity: 1;
+    transform: translateX(6px);
+  }
   .nav-link.active {
     opacity: 1;
-    gap: 1.25rem;
-    color: var(--color-primary);
+    color: var(--accent);
   }
-  .dark .nav-link:hover,
-  .dark .nav-link.active {
-    color: var(--color-darkmode-primary);
-  }
-  /* Suppress underline on mobile */
-  .nav-link::after { display: none; }
 
-  /* Icon badge */
-  .nav-link-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
+  /* Número de índice: 01, 02, 03 */
+  .nav-link::before {
+    counter-increment: nav;
+    content: "0" counter(nav);
     flex-shrink: 0;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-    color: var(--color-primary);
-    transition: background 0.2s, transform 0.2s;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    opacity: 0.9;
+    transform: translateY(-0.3em);
   }
-  .dark .nav-link-icon {
-    background: color-mix(in srgb, var(--color-darkmode-primary) 15%, transparent);
-    color: var(--color-darkmode-primary);
+
+  /* Punto que marca la página actual */
+  .nav-link::after {
+    display: block !important;
+    position: static !important;
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    align-self: center;
+    border-radius: 50%;
+    background: var(--accent);
+    transform: scale(0);
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  .nav-link:hover .nav-link-icon,
-  .nav-link.active .nav-link-icon {
-    background: color-mix(in srgb, var(--color-primary) 18%, transparent);
-    transform: scale(1.05) rotate(-2deg);
+  .nav-link.active::after {
+    transform: scale(1);
   }
-  .dark .nav-link:hover .nav-link-icon,
-  .dark .nav-link.active .nav-link-icon {
-    background: color-mix(in srgb, var(--color-darkmode-primary) 22%, transparent);
+
+  /* Los cuadritos con íconos ya no se usan */
+  .nav-link-icon {
+    display: none !important;
   }
 
   .nav-link-label {
-    flex: 1;
+    flex: 0 1 auto;
   }
 
-  /* Bottom footer: theme switcher + CTA */
+  /* Pie: tema + LinkedIn */
   .nav-overlay-footer {
     list-style: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1.25rem 1.5rem;
-    border-top: 1px solid var(--color-border);
-    flex-shrink: 0;
-    margin-top: auto;
     gap: 1rem;
+    margin-top: auto;
+    padding: 1.25rem 1.5rem calc(1.25rem + env(safe-area-inset-bottom));
+    border-top: 1px solid color-mix(in srgb, var(--edge) 70%, transparent);
+    flex-shrink: 0;
   }
-  .dark .nav-overlay-footer {
-    border-color: var(--color-darkmode-border);
+
+  /* Entrada escalonada de los elementos al abrir */
+  input#nav-toggle:checked ~ #nav-menu .nav-overlay-header,
+  input#nav-toggle:checked ~ #nav-menu .nav-item {
+    animation: nav-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  input#nav-toggle:checked ~ #nav-menu .nav-overlay-header { animation-delay: 0.12s; }
+  input#nav-toggle:checked ~ #nav-menu .nav-item:nth-child(2) { animation-delay: 0.2s; }
+  input#nav-toggle:checked ~ #nav-menu .nav-item:nth-child(3) { animation-delay: 0.27s; }
+  input#nav-toggle:checked ~ #nav-menu .nav-item:nth-child(4) { animation-delay: 0.34s; }
+  input#nav-toggle:checked ~ #nav-menu .nav-item:nth-child(n + 5) { animation-delay: 0.42s; }
+
+  @keyframes nav-rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #nav-menu {
+      transition: opacity 0.15s ease, visibility 0s;
+      clip-path: none;
+    }
+    input#nav-toggle:checked ~ #nav-menu .nav-overlay-header,
+    input#nav-toggle:checked ~ #nav-menu .nav-item {
+      animation: none;
+    }
   }
 }
 

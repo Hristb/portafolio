@@ -1,9 +1,10 @@
 "use client";
 import React, { useState } from "react";
+import ProjectChips from "./ProjectChips";
 
 export const EXPERIENCE = [
   {
-    company: "Indra · MiBanco",
+    company: "Indra Perú",
     role: "Senior Backend Engineer",
     period: "ago 2023 – Presente",
     duration: "2 años 9 meses",
@@ -68,9 +69,16 @@ interface Props {
   /** Opcional: estado controlado desde fuera (índice abierto o null). */
   expanded?: number | null;
   onChange?: (index: number | null) => void;
+  /** Opcional: contenido extra al final de cada empresa abierta (p. ej. skills en móvil). */
+  renderExtra?: (index: number) => React.ReactNode;
+  /** Opcional: proyecto abierto (controlado desde fuera) y callback al cambiar */
+  project?: string | null;
+  onProjectChange?: (project: string | null) => void;
 }
 
-export default function ExperienceTimeline({ expanded: controlled, onChange }: Props = {}) {
+export default function ExperienceTimeline({ expanded: controlled, onChange, renderExtra, project, onProjectChange }: Props = {}) {
+  // Índice cuya animación de apertura ya terminó (permite desbordar sin recortar globos)
+  const [settled, setSettled] = useState<number | null>(null);
   const [internal, setInternal] = useState<number | null>(0);
   const expanded = controlled !== undefined ? controlled : internal;
   const setExpanded = (v: number | null) => {
@@ -106,7 +114,7 @@ export default function ExperienceTimeline({ expanded: controlled, onChange }: P
             {/* Content */}
             <div
               style={{ paddingBottom: 20, flex: 1, cursor: "pointer" }}
-              onClick={() => setExpanded(isOpen ? null : i)}
+              onClick={() => { setSettled(null); setExpanded(isOpen ? null : i); }}
             >
               {/* Header row */}
               <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, paddingTop: 4 }}>
@@ -144,11 +152,14 @@ export default function ExperienceTimeline({ expanded: controlled, onChange }: P
 
               {/* Expandable content */}
               <div style={{
-                overflow: "hidden",
-                maxHeight: isOpen ? 440 : 0,
+                overflow: isOpen && settled === i ? "visible" : "hidden",
+                maxHeight: isOpen ? 2400 : 0,
                 opacity: isOpen ? 1 : 0,
                 transition: "max-height 0.38s ease, opacity 0.25s ease",
                 marginTop: isOpen ? 12 : 0,
+              }}
+              onTransitionEnd={(e) => {
+                if (e.propertyName === "max-height" && isOpen) setSettled(i);
               }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
 
@@ -157,15 +168,13 @@ export default function ExperienceTimeline({ expanded: controlled, onChange }: P
                     <p style={{ fontSize: 10, letterSpacing: "0.12em", color: "var(--ink-light)", margin: "0 0 6px", textTransform: "uppercase" }}>
                       Proyectos
                     </p>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                      {exp.projects.map(p => (
-                        <span key={p} style={{
-                          fontSize: 11.5, padding: "2px 9px", borderRadius: 5,
-                          border: "1px solid var(--edge)",
-                          color: "var(--ink)",
-                        }}>{p}</span>
-                      ))}
-                    </div>
+                    <ProjectChips
+                      key={exp.company}
+                      projects={exp.projects}
+                      fontSize={11.5}
+                      value={project !== undefined ? (project && exp.projects.includes(project) ? project : null) : undefined}
+                      onChange={onProjectChange}
+                    />
                   </div>
 
                   {/* Highlights */}
@@ -185,6 +194,11 @@ export default function ExperienceTimeline({ expanded: controlled, onChange }: P
                       }}>{t}</span>
                     ))}
                   </div>
+
+                  {isOpen && renderExtra && (
+                    // Evita que tocar el contenido extra cierre el acordeón
+                    <div onClick={(e) => e.stopPropagation()}>{renderExtra(i)}</div>
+                  )}
                 </div>
               </div>
             </div>

@@ -22,6 +22,25 @@ const { href, label, location = "header", class: className = "" } = Astro.props;
   <span class="lk-base btn btn-outline-primary btn-sm" aria-hidden="true">LETS GO</span>
   <!-- Tapa: conserva el estilo original del botón y se inclina al hacer clic -->
   <span class="lk-lid btn btn-outline-primary btn-sm">{label}</span>
+
+  <!-- Táctil: capa "derretida" (cuerpo azul + gotas fusionadas con un filtro goo) -->
+  <span class="lk-melt" aria-hidden="true" style={`filter: url(#lk-goo-${location})`}>
+    <span class="lk-melt-body"></span>
+    <span class="lk-drip" style="left: 16%; --d: 30px; --t: 0.05s"></span>
+    <span class="lk-drip" style="left: 46%; --d: 44px; --t: 0.22s"></span>
+    <span class="lk-drip" style="left: 74%; --d: 34px; --t: 0.12s"></span>
+  </span>
+  <span class="lk-go" aria-hidden="true">LETS GO</span>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id={`lk-goo-${location}`} x="-20%" y="-60%" width="140%" height="260%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="3.2" result="blur" />
+        <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" result="goo" />
+        <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+      </filter>
+    </defs>
+  </svg>
 </a>
 
 <style>
@@ -93,6 +112,110 @@ const { href, label, location = "header", class: className = "" } = Astro.props;
     }
   }
 
+  /* ── Táctil: efecto "se derrite" y dice LETS GO ── */
+  .lk-melt {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .lk-melt-body {
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+    background: var(--lk-blue);
+    transform-origin: 50% 0;
+  }
+
+  .lk-drip {
+    position: absolute;
+    bottom: 6px;
+    width: 9px;
+    height: 9px;
+    margin-left: -4px;
+    border-radius: 50%;
+    background: var(--lk-blue);
+    opacity: 0;
+  }
+
+  .lk-go {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #fff;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .lk-btn.is-melting .lk-lid {
+    opacity: 0;
+    transition: opacity 0.25s ease 0.1s;
+  }
+
+  .lk-btn.is-melting .lk-melt {
+    opacity: 1;
+    transition: opacity 0.2s ease;
+  }
+
+  .lk-btn.is-melting .lk-melt-body {
+    animation: lk-sag 1.4s cubic-bezier(0.3, 0.1, 0.3, 1) forwards;
+  }
+
+  .lk-btn.is-melting .lk-drip {
+    animation: lk-drip 1.4s cubic-bezier(0.5, 0, 0.7, 0.4) var(--t) forwards;
+  }
+
+  .lk-btn.is-melting .lk-go {
+    opacity: 1;
+    transition: opacity 0.25s ease 0.3s;
+  }
+
+  @keyframes lk-sag {
+    0% {
+      transform: scaleY(1);
+    }
+    55% {
+      transform: scaleY(0.78);
+    }
+    100% {
+      transform: scaleY(0.88);
+    }
+  }
+
+  @keyframes lk-drip {
+    0% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    45% {
+      opacity: 1;
+      transform: translateY(calc(var(--d) * 0.45)) scale(0.9, 1.7);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(var(--d)) scale(0.7, 1.2);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lk-btn.is-melting .lk-melt-body,
+    .lk-btn.is-melting .lk-drip {
+      animation: none;
+    }
+    .lk-btn.is-melting .lk-lid,
+    .lk-btn.is-melting .lk-go {
+      transition: none;
+    }
+  }
+
   /* Modo oscuro: azul un poco más claro para mantener contraste */
   :global(.dark) .lk-btn {
     --lk-blue: #378fe9;
@@ -107,23 +230,23 @@ const { href, label, location = "header", class: className = "" } = Astro.props;
 </style>
 
 <script>
-  const OPEN_DELAY = 650;
-  const CLOSE_DELAY = 1800;
+  const OPEN_DELAY = 1100;
+  const CLOSE_DELAY = 2600;
 
-  // Solo en dispositivos táctiles (sin hover): animar al tocar y luego abrir
+  // Solo en dispositivos táctiles (sin hover): se derrite, dice LETS GO y luego abre
   function initLinkedInButtons() {
     if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     document.querySelectorAll<HTMLAnchorElement>("[data-lk-btn]").forEach((btn) => {
       if (btn.dataset.bound) return;
       btn.dataset.bound = "1";
       btn.addEventListener("click", (e) => {
-        if (btn.classList.contains("is-open")) return;
+        if (btn.classList.contains("is-melting")) return;
         e.preventDefault();
-        btn.classList.add("is-open");
+        btn.classList.add("is-melting");
         setTimeout(() => {
           window.open(btn.href, "_blank", "noopener,noreferrer");
         }, OPEN_DELAY);
-        setTimeout(() => btn.classList.remove("is-open"), CLOSE_DELAY);
+        setTimeout(() => btn.classList.remove("is-melting"), CLOSE_DELAY);
       });
     });
   }
