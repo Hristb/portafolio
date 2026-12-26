@@ -8,7 +8,6 @@ import { getAllTaxonomy, getTaxonomy } from "@/lib/taxonomyParser.astro";
 import { sortByDate } from "@/lib/utils/sortFunctions";
 import CategoryQuickNav from "@/partials/CategoryQuickNav.astro";
 import PageHeader from "@/partials/PageHeader.astro";
-import PostSidebar from "@/partials/PostSidebar.astro";
 import type { CollectionEntry } from "astro:content";
 import { getEntry } from "astro:content";
 
@@ -22,7 +21,6 @@ const postIndex = (await getEntry(
 const posts = await getSinglePage(BLOG_FOLDER);
 const allCategories = await getAllTaxonomy(BLOG_FOLDER, "categories");
 const categories = await getTaxonomy(BLOG_FOLDER, "categories");
-const tags = await getTaxonomy(BLOG_FOLDER, "tags");
 const sortedPosts = sortByDate(posts);
 const totalPages = Math.ceil(posts.length / config.settings.pagination);
 const currentPage = slug && !isNaN(Number(slug)) ? Number(slug) : 1;
@@ -57,32 +55,21 @@ export async function getStaticPaths() {
   <CategoryQuickNav categories={categories} allCategories={allCategories} />
   <section class="pb-16 pt-4 xl:pb-24">
     <div class="container">
-      <div class="row gx-5">
-        <!-- blog posts -->
-        <div class="lg:col-8">
-          <div class="row">
-            {
-              currentPosts.map((post) => (
-                <div class="mb-8 md:col-6">
-                  <BlogCard data={post} />
-                </div>
-              ))
-            }
-          </div>
-          <Pagination
-            section={BLOG_FOLDER}
-            currentPage={currentPage}
-            totalPages={totalPages}
-          />
-        </div>
-
-        <!-- sidebar -->
-        <PostSidebar
-          categories={categories}
-          tags={tags}
-          allCategories={allCategories}
-        />
+      <!-- blog posts: ancho completo, 3 columnas en escritorio -->
+      <div class="row">
+        {
+          currentPosts.map((post) => (
+            <div class="mb-8 md:col-6 lg:col-3">
+              <BlogCard data={post} />
+            </div>
+          ))
+        }
       </div>
+      <Pagination
+        section={BLOG_FOLDER}
+        currentPage={currentPage}
+        totalPages={totalPages}
+      />
     </div>
   </section>
 </Base>

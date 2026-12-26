@@ -1,0 +1,523 @@
+---
+import Base from "@/layouts/Base.astro";
+import PageHeader from "@/partials/PageHeader.astro";
+import dateFormat from "@/lib/utils/dateFormat";
+import { TIPOS, type Tipo } from "@/lib/utils/notasTipos";
+import { getCollection, render } from "astro:content";
+
+const apuntes = (await getCollection("notas", ({ data }) => !data.draft)).sort(
+  (a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime(),
+);
+
+const items = await Promise.all(
+  apuntes.map(async (nota) => {
+    const { Content } = await render(nota);
+    // Extracto en texto plano: quita markdown básico y recorta
+    const excerpt = (nota.body ?? "")
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/```[\s\S]*?```/g, "")
+      .replace(/[#>*_`\-\[\]]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    return {
+      nota,
+      Content,
+      excerpt: excerpt.length > 150 ? excerpt.slice(0, 150).trimEnd() + "…" : excerpt,
+    };
+  }),
+);
+
+// Íconos de línea (sin emojis) y color por tipo
+const ICONS: Record<Tipo, string> = {
+  til: `<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>`,
+  libro: `<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>`,
+  reflexion: `<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>`,
+};
+const COLORS: Record<Tipo, string> = {
+  til: "#10b981",
+  libro: "#8b5cf6",
+  reflexion: "#f59e0b",
+};
+const FILTERS = [
+  { valor: "todos", label: "Todos" },
+  { valor: "til", label: "TIL" },
+  { valor: "libro", label: "Libros" },
+  { valor: "reflexion", label: "Reflexiones" },
+];
+
+const countOf = (valor: string) =>
+  valor === "todos" ? items.length : items.filter((i) => i.nota.data.tipo === valor).length;
+---
+
+<Base
+  title="Apuntes"
+  meta_title="Apuntes · Hrist Bartra"
+  description="Lo que aprendo, leo y pienso. Notas breves, honestas y en proceso."
+>
+  <div id="apuntes-root">
+  <PageHeader title="Apuntes" compact />
+
+  <div class="container">
+    <p class="apuntes-intro">
+      Notas breves de lo que aprendo, leo y pienso. Sin filtros, en proceso.
+    </p>
+
+    <!-- Filtros: mismo estilo que las categorías del blog -->
+    <div class="apuntes-filters" role="group" aria-label="Filtrar por tipo">
+      {
+        FILTERS.map((f, i) => (
+          <button
+            type="button"
+            data-filtro={f.valor}
+            class:list={["apuntes-chip", i === 0 && "is-active"]}
+          >
+            {f.label} <span class="apuntes-chip-count">{countOf(f.valor)}</span>
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <section class="pb-16 pt-2 xl:pb-24">
+    <div class="container">
+      <div class="apuntes-list">
+        {
+          items.map(({ nota, Content, excerpt }) => {
+            const tipo = nota.data.tipo as Tipo;
+            const t = TIPOS[tipo];
+            const date = dateFormat(nota.data.date, "d MMM yyyy");
+            return (
+              <div class="apunte-item" data-tipo={tipo} style={`--tc: ${COLORS[tipo]}`}>
+                <button type="button" class="apunte-row" data-open>
+                  <time class="apunte-date">{date}</time>
+                  <div class="apunte-main">
+                    <div class="apunte-head">
+                      <span class="apunte-type">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={ICONS[tipo]} />
+                        {t.label}
+                      </span>
+                      {nota.data.fuente && <span class="apunte-source">{nota.data.fuente}</span>}
+                    </div>
+                    <h3 class="apunte-title">{nota.data.tema}</h3>
+                    <p class="apunte-excerpt">{excerpt}</p>
+                  </div>
+                  <svg class="apunte-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
+                <!-- Contenido completo: se muestra en el diálogo -->
+                <div class="apunte-full" hidden>
+                  <p class="apunte-full-meta" style={`color: ${COLORS[tipo]}`}>
+                    {t.label} · <span>{date}</span>{nota.data.fuente && <> · <span>{nota.data.fuente}</span></>}
+                  </p>
+                  <h2 class="apunte-full-title">{nota.data.tema}</h2>
+                  <div class="apunte-prose"><Content /></div>
+                </div>
+              </div>
+            );
+          })
+        }
+      </div>
+      <p id="apuntes-empty" class="apuntes-empty" hidden>
+        Todavía no hay apuntes de este tipo.
+      </p>
+    </div>
+  </section>
+
+  </div>
+
+  <!-- Diálogo de lectura -->
+  <dialog id="apunte-dialog" class="apunte-dialog" aria-label="Apunte">
+    <button type="button" class="apunte-close" data-close aria-label="Cerrar">×</button>
+    <div id="apunte-dialog-body"></div>
+  </dialog>
+  <script>
+    function initApuntes() {
+      const root = document.getElementById("apuntes-root");
+      if (!root || root.dataset.ready) return;
+      root.dataset.ready = "1";
+
+      // ── Filtros (en la misma página) ──
+      const chips = root.querySelectorAll<HTMLButtonElement>("[data-filtro]");
+      const cells = root.querySelectorAll<HTMLElement>(".apunte-item");
+      const empty = document.getElementById("apuntes-empty");
+
+      chips.forEach((chip) =>
+        chip.addEventListener("click", () => {
+          const f = chip.dataset.filtro ?? "todos";
+          chips.forEach((c) => c.classList.toggle("is-active", c === chip));
+          let visibles = 0;
+          cells.forEach((cell) => {
+            const show = f === "todos" || cell.dataset.tipo === f;
+            cell.style.display = show ? "" : "none";
+            if (show) visibles++;
+          });
+          if (empty) empty.hidden = visibles > 0;
+        })
+      );
+
+      // ── Diálogo de lectura ──
+      const dialog = document.getElementById("apunte-dialog") as HTMLDialogElement | null;
+      const body = document.getElementById("apunte-dialog-body");
+      if (!dialog || !body) return;
+
+      root.querySelectorAll<HTMLButtonElement>("[data-open]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const full = btn.closest(".apunte-item")?.querySelector(".apunte-full");
+          if (!full) return;
+          body.innerHTML = full.innerHTML;
+          dialog.showModal();
+          document.body.style.overflow = "hidden";
+        })
+      );
+
+      dialog.addEventListener("close", () => {
+        document.body.style.overflow = "";
+      });
+      dialog.querySelector("[data-close]")?.addEventListener("click", () => dialog.close());
+      // Clic fuera del contenido cierra
+      dialog.addEventListener("click", (e) => {
+        if (e.target === dialog) dialog.close();
+      });
+    }
+
+    // Se ejecuta en la carga inicial y en cada navegación del ClientRouter
+    document.addEventListener("astro:page-load", initApuntes);
+    initApuntes();
+  </script>
+</Base>
+
+<style>
+  .apuntes-intro {
+    text-align: center;
+    color: var(--ink-light);
+    margin: 1.25rem auto 1.25rem;
+    max-width: 38rem;
+  }
+
+  /* Chips de filtro */
+  .apuntes-filters {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-bottom: 1.5rem;
+  }
+
+  .apuntes-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 6px;
+    border: 1px solid var(--edge);
+    background: transparent;
+    font-size: 0.85rem;
+    color: var(--ink);
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .apuntes-chip:hover,
+  .apuntes-chip.is-active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .apuntes-chip.is-active {
+    font-weight: 500;
+  }
+
+  .apuntes-chip-count {
+    font-size: 0.75rem;
+    color: var(--ink-light);
+  }
+
+  /* Lista editorial: fecha | tipo + título + extracto | flecha */
+  .apuntes-list {
+    max-width: 52rem;
+    margin: 0 auto;
+    border-top: 1px solid var(--edge);
+  }
+
+  .apunte-item {
+    border-bottom: 1px solid var(--edge);
+  }
+
+  .apunte-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 1.25rem;
+    width: 100%;
+    padding: 1.15rem 0.75rem 1.15rem 1rem;
+    text-align: left;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+
+  /* Riel de color por tipo */
+  .apunte-row::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 1.2rem;
+    bottom: 1.2rem;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--tc);
+    opacity: 0.55;
+    transition: opacity 0.2s ease, top 0.2s ease, bottom 0.2s ease;
+  }
+
+  .apunte-row:hover {
+    background: var(--surface-alt);
+  }
+
+  .apunte-row:hover::before {
+    opacity: 1;
+    top: 0.8rem;
+    bottom: 0.8rem;
+  }
+
+  .apunte-date {
+    padding-top: 0.2rem;
+    padding-left: 0.4rem;
+    font-size: 12.5px;
+    color: var(--ink-light);
+    white-space: nowrap;
+  }
+
+  .apunte-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .apunte-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.9rem;
+  }
+
+  .apunte-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tc);
+  }
+
+  .apunte-source {
+    font-size: 12px;
+    font-style: italic;
+    color: var(--ink-light);
+  }
+
+  .apunte-title {
+    font-size: 1.1rem;
+    line-height: 1.35;
+    margin: 0;
+    color: var(--ink-dark);
+  }
+
+  .apunte-excerpt {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink-light);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .apunte-chevron {
+    margin-top: 0.35rem;
+    color: var(--ink-light);
+    transition: transform 0.2s ease, color 0.2s ease;
+  }
+
+  .apunte-row:hover .apunte-chevron {
+    transform: translateX(3px);
+    color: var(--ink-dark);
+  }
+
+  @media (max-width: 639px) {
+    .apunte-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.35rem 0.75rem;
+    }
+    .apunte-date {
+      grid-column: 1 / -1;
+      padding-left: 0.4rem;
+    }
+    .apunte-chevron {
+      grid-row: 2;
+      grid-column: 2;
+    }
+  }
+
+  .apuntes-empty {
+    text-align: center;
+    color: var(--ink-light);
+    padding: 3rem 0;
+  }
+
+  /* Diálogo */
+  .apunte-dialog {
+    width: min(92vw, 40rem);
+    max-height: 85vh;
+    margin: auto;
+    padding: 28px 28px 24px;
+    border: 1px solid var(--edge);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--ink);
+    overflow-y: auto;
+  }
+
+  /* Móvil: hoja que sube desde abajo y ocupa toda la pantalla */
+  @media (max-width: 639px) {
+    .apunte-dialog {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      max-width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      padding: 0 20px 40px;
+      border: none;
+      border-radius: 0;
+    }
+
+    .apunte-dialog[open] {
+      animation: apunte-sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Botón de cerrar siempre visible mientras haces scroll */
+    .apunte-dialog .apunte-close {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      margin: 10px -6px 4px auto;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      font-size: 1.5rem;
+      z-index: 2;
+    }
+  }
+
+  @keyframes apunte-sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .apunte-dialog[open] {
+      animation: none;
+    }
+  }
+
+  .apunte-dialog::backdrop {
+    background: rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(2px);
+  }
+
+  .apunte-close {
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    border: none;
+    background: transparent;
+    font-size: 1.6rem;
+    line-height: 1;
+    color: var(--ink-light);
+    cursor: pointer;
+  }
+
+  .apunte-close:hover {
+    color: var(--ink-dark);
+  }
+
+  .apunte-dialog :global(.apunte-full-meta) {
+    font-size: 12.5px;
+    color: var(--ink-light);
+    margin: 0 0 6px;
+  }
+
+  .apunte-dialog :global(.apunte-full-title) {
+    font-size: 1.5rem;
+    margin: 0 0 14px;
+    color: var(--ink-dark);
+  }
+
+  .apunte-dialog :global(.apunte-prose) {
+    font-size: 0.95rem;
+    line-height: 1.7;
+  }
+
+  .apunte-dialog :global(.apunte-prose p) {
+    margin-bottom: 0.75rem;
+  }
+
+  .apunte-dialog :global(.apunte-prose strong) {
+    color: var(--ink-dark);
+  }
+
+  .apunte-dialog :global(.apunte-prose ul) {
+    list-style: disc;
+    padding-left: 1.25rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .apunte-dialog :global(.apunte-prose ol) {
+    list-style: decimal;
+    padding-left: 1.25rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .apunte-dialog :global(.apunte-prose code) {
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    background: var(--surface-alt);
+    font-size: 0.85em;
+  }
+
+  .apunte-dialog :global(.apunte-prose pre) {
+    overflow-x: auto;
+    padding: 0.75rem;
+    border-radius: 8px;
+    background: var(--surface-alt);
+    margin-bottom: 0.75rem;
+  }
+
+  .apunte-dialog :global(.apunte-prose pre code) {
+    padding: 0;
+    background: transparent;
+  }
+
+  .apunte-dialog :global(.apunte-prose blockquote) {
+    border-left: 2px solid var(--accent);
+    padding-left: 0.75rem;
+    font-style: italic;
+    color: var(--ink-light);
+    margin: 0.5rem 0;
+  }
+</style>
+

@@ -1,6 +1,7 @@
 ---
 import Logo from "@/components/Logo.astro";
 import ThemeSwitcher from "@/components/ThemeSwitcher.astro";
+import LinkedInButton from "@/components/LinkedInButton.astro";
 import config from "@/config/config.json";
 import menu from "@/config/menu.json";
 import { IoSearch } from "react-icons/io5";
@@ -133,16 +134,11 @@ const navIcons: Record<string, string> = {
       <li class="nav-overlay-footer lg:hidden">
         <ThemeSwitcher className="" />
         {navigation_button.enable && (
-          <a
-            class="btn btn-outline-primary btn-sm"
+          <LinkedInButton
             href={navigation_button.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-gtm-id="header_cta"
-            data-gtm-location="header_mobile"
-          >
-            {navigation_button.label}
-          </a>
+            label={navigation_button.label}
+            location="header_mobile"
+          />
         )}
       </li>
     </ul>
@@ -162,16 +158,12 @@ const navIcons: Record<string, string> = {
       <ThemeSwitcher className="mr-5" />
       {
         navigation_button.enable && (
-          <a
-            class="btn btn-outline-primary btn-sm hidden lg:inline-block"
+          <LinkedInButton
+            class="hidden lg:inline-block"
             href={navigation_button.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-gtm-id="header_cta"
-            data-gtm-location="header_desktop"
-          >
-            {navigation_button.label}
-          </a>
+            label={navigation_button.label}
+            location="header_desktop"
+          />
         )
       }
     </div>

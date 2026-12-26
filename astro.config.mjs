@@ -18,6 +18,7 @@ export default defineConfig({
   base: siteBasePath,
   trailingSlash: config.site.trailing_slash ? "always" : "never",
   image: { service: sharp() },
+  redirects: { "/notas": "/apuntes" },
   vite: { plugins: [tailwindcss()] },
   integrations: [
     react(),
